@@ -13,7 +13,7 @@
     --red:#CF0A2C;--red-dark:#A00823;--red-glow:rgba(207,10,44,0.25);
     --bg:#06060b;--surface:#0e0e18;--surface2:#151522;--surface3:#1c1c2e;
     --border:rgba(255,255,255,0.06);--border-hover:rgba(255,255,255,0.12);
-    --text:#e4e4e7;--text-dim:#71717a;--text-muted:#52525b;
+    --text:#e4e4e7;--text-dim:#8b8b94;--text-muted:#7e7e88;
     --green:#22c55e;--amber:#f59e0b;--blue:#3b82f6;--purple:#8b5cf6;
   }
   html{scroll-behavior:smooth}
@@ -155,6 +155,7 @@
   .sim-slider-wrap label{font-size:14px;font-weight:700;display:block;margin-bottom:16px}
   .sim-slider{width:100%;-webkit-appearance:none;height:6px;border-radius:3px;background:rgba(255,255,255,0.08);outline:none;transition:background 0.2s}
   .sim-slider::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--red);cursor:pointer;box-shadow:0 2px 12px var(--red-glow);transition:transform 0.3s,box-shadow 0.3s}
+  .sim-slider:focus-visible{outline:2px solid var(--red);outline-offset:6px}
   .sim-slider::-webkit-slider-thumb:hover{transform:scale(1.2);box-shadow:0 4px 20px rgba(207,10,44,0.5)}
   .sim-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
   .sim-metric{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:18px;text-align:center}
@@ -787,7 +788,7 @@ function toggleMethod(header){
   if(!isOpen){body.classList.add('open');header.classList.add('open')}
 }
 
-const plotLayout={paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#71717a',family:'Inter'},xaxis:{gridcolor:'rgba(255,255,255,0.03)',fixedrange:true},yaxis:{gridcolor:'rgba(255,255,255,0.03)',fixedrange:true},margin:{t:40,b:80,l:50,r:20},dragmode:false};
+const plotLayout={paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#8b8b94',family:'Inter'},xaxis:{gridcolor:'rgba(255,255,255,0.03)',fixedrange:true},yaxis:{gridcolor:'rgba(255,255,255,0.03)',fixedrange:true},margin:{t:40,b:80,l:50,r:20},dragmode:false};
 const plotConfig={responsive:true,displayModeBar:false,scrollZoom:false,doubleClick:false,staticPlot:false};
 
 function riskBadge(val,type){
@@ -950,7 +951,7 @@ async function sendChat(){
   <!-- Input -->
   <div style="padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px">
     <input id="chat-input" type="text" placeholder="Ask about MatadorAudit..." onkeydown="if(event.key==='Enter')sendChat()" style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 14px;color:var(--text);font-size:13px;outline:none;font-family:inherit;transition:border-color 0.2s" onfocus="this.style.borderColor='var(--red)'" onblur="this.style.borderColor='var(--border)'">
-    <button onclick="sendChat()" style="background:var(--red);border:none;border-radius:10px;padding:10px 16px;cursor:pointer;color:white;transition:transform 0.2s" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+    <button onclick="sendChat()" aria-label="Send message" style="background:var(--red);border:none;border-radius:10px;padding:10px 16px;cursor:pointer;color:white;transition:transform 0.2s" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
     </button>
   </div>
