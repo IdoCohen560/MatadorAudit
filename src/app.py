@@ -21,7 +21,7 @@ st.set_page_config(
     page_title="MatadorAudit",
     page_icon=LOGO_PATH if os.path.isfile(LOGO_PATH) else "🎯",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 # Custom CSS
