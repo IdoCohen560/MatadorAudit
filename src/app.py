@@ -27,7 +27,6 @@ st.set_page_config(
 # Custom CSS
 st.markdown("""
 <style>
-    .stApp { background-color: #0e1117; }
     .metric-card {
         background: rgba(255,255,255,0.05);
         border: 1px solid rgba(255,255,255,0.1);
@@ -40,9 +39,9 @@ st.markdown("""
     .risk-low { color: #22c55e; font-weight: 600; }
     .report-box {
         background: rgba(255,255,255,0.03);
-        border-left: 4px solid #CF0A2C;
+        border: 1px solid rgba(207,10,44,0.35);
         padding: 20px;
-        border-radius: 0 8px 8px 0;
+        border-radius: 10px;
         margin: 12px 0;
     }
 </style>
@@ -357,8 +356,8 @@ def _render_summary_cards(audit_results):
                 risk, risk_color = "LOW RISK", "#22c55e"
 
             st.markdown(f"""
-            <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);
-                        border-left:4px solid {data['config']['color']};border-radius:12px;
+            <div style="background:rgba(255,255,255,0.03);border:1px solid {data['config']['color']}55;
+                        border-radius:12px;
                         padding:20px;margin-bottom:16px">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
                     <strong style="font-size:16px">{name}</strong>
@@ -572,8 +571,8 @@ def proxy_page():
 
                 st.markdown(f"""
                 <div style="display:flex;align-items:center;gap:16px;padding:12px;margin:8px 0;
-                            background:rgba(255,255,255,0.03);border-radius:8px;
-                            border-left:4px solid {color}">
+                            background:{color}0d;border-radius:8px;
+                            border:1px solid {color}40">
                     <div style="min-width:200px;font-weight:600">{col}</div>
                     <div style="flex:1">
                         <div style="height:20px;background:rgba(255,255,255,0.05);border-radius:4px;overflow:hidden">
@@ -1097,7 +1096,7 @@ Format your responses with markdown for readability. Use bullet points for lists
     st.markdown("---")
 
     if provider == "OpenRouter (Free)":
-        _qa_openrouter(system_prompt)
+        _qa_openrouter(system_prompt, audit_context)
     elif provider == "Claude (Anthropic)":
         _qa_claude(system_prompt)
     elif provider == "ChatGPT (OpenAI)":
@@ -1108,7 +1107,7 @@ Format your responses with markdown for readability. Use bullet points for lists
         _qa_external(provider, system_prompt, "https://copilot.microsoft.com", "Microsoft API key", "microsoft")
 
 
-def _qa_openrouter(system_prompt):
+def _qa_openrouter(system_prompt, audit_context=""):
     """OpenRouter-powered Q&A — free models, no credit card required."""
     builtin_key = None
     try:
@@ -1119,20 +1118,9 @@ def _qa_openrouter(system_prompt):
     with st.expander("Settings", expanded=False):
         custom_key = st.text_input("Your own OpenRouter key (optional)", type="password",
                                     help="Leave blank to use the built-in free key")
-        model = st.selectbox("Model", [
-            "nvidia/nemotron-nano-9b-v2:free",
-            "openai/gpt-oss-20b:free",
-            "google/gemma-4-26b-a4b-it:free",
-            "liquid/lfm-2.5-1.2b-instruct:free",
-        ])
+        model = st.selectbox("Model", _free_models())
 
-    if custom_key:
-        api_key = custom_key
-    elif builtin_key:
-        api_key = builtin_key
-    else:
-        st.warning("No API key available. Enter your own OpenRouter key in Settings above. Free at [openrouter.ai](https://openrouter.ai).")
-        return
+    api_key = custom_key or builtin_key
 
     # Chat history
     if 'qa_or_messages' not in st.session_state:
@@ -1157,25 +1145,75 @@ def _qa_openrouter(system_prompt):
 
         with st.chat_message('assistant'):
             with st.spinner("Thinking..."):
-                reply = _openrouter_call(api_key, model, system_prompt,
-                                         st.session_state.qa_or_messages)
+                reply = None
+                if api_key:
+                    reply = _openrouter_call(api_key, model, system_prompt,
+                                             st.session_state.qa_or_messages)
+                if reply is None:  # no key, or the key was rejected
+                    reply = _offline_answer(prompt, audit_context)
             st.markdown(reply)
         st.session_state.qa_or_messages.append({'role': 'assistant', 'content': reply})
 
 
+FALLBACK_FREE_MODELS = ["google/gemma-4-26b-a4b-it:free", "google/gemma-4-31b-it:free"]
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _free_models():
+    """OpenRouter's free model list changes often, so read it live instead of hardcoding."""
+    import urllib.request
+    import json
+    try:
+        with urllib.request.urlopen("https://openrouter.ai/api/v1/models", timeout=10) as resp:
+            ids = [m["id"] for m in json.load(resp)["data"] if m["id"].endswith(":free")]
+        preferred = [m for m in FALLBACK_FREE_MODELS if m in ids]
+        return (preferred + [m for m in ids if m not in preferred])[:6] or FALLBACK_FREE_MODELS
+    except Exception:
+        return FALLBACK_FREE_MODELS
+
+
+OFFLINE_ANSWERS = {
+    "disparate impact": "**Disparate impact ratio** = the lowest group's positive-outcome rate divided by the highest group's. "
+        "Under the EEOC **four-fifths rule**, a ratio below **0.80** is treated as evidence of adverse impact. "
+        "1.0 means every group is approved at the same rate.",
+    "contact": "- **Institutional Research**: to confirm the data and rerun the audit\n"
+        "- **Office of Equity and Diversity**: if any group falls below the 0.80 ratio\n"
+        "- **The office that owns the system** (e.g. the Financial Aid Director): to review the decision rules\n"
+        "- **General Counsel**: only if the ratio fails the four-fifths rule",
+    "next steps": "1. Confirm the data covers the full population and period.\n"
+        "2. Check **Proxy Detection** for columns that stand in for the demographic.\n"
+        "3. Use the **What-If Simulator** to test threshold changes.\n"
+        "4. Export the PDF report and share it with the system owner.",
+    "legally": "The legal line most often used is the **four-fifths rule**: a disparate impact ratio below **0.80** "
+        "is evidence of adverse impact (Griggs v. Duke Power, 1971; EEOC Uniform Guidelines). "
+        "Passing it is not a safe harbor, and failing it is not proof of discrimination; it means the system needs review.",
+    "department head": "Lead with one sentence: *\"Group X is approved at N% versus M% for group Y.\"* "
+        "Then say whether that passes the four-fifths rule, and what you recommend next. Skip the metric names; the rates tell the story.",
+    "proxy": "**Proxy discrimination** happens when a column that looks neutral (zip code, high school, income) is strongly tied to a "
+        "protected trait, so the system treats groups differently without ever seeing race or gender. "
+        "The **Proxy Detection** page flags those columns.",
+}
+
+
+def _offline_answer(prompt, audit_context):
+    """Built-in answers so the assistant still helps when no AI key works."""
+    note = ("*Live AI is unavailable right now, so this is a built-in answer. "
+            "For free-form questions, add a free [OpenRouter](https://openrouter.ai) key under Settings.*")
+    text = next((a for k, a in OFFLINE_ANSWERS.items() if k in prompt.lower()), None)
+    if text is None:
+        return "Live AI is unavailable right now. Try one of the suggested questions, or add a free [OpenRouter](https://openrouter.ai) key under Settings."
+    if audit_context:
+        text += "\n\n**Your audit:**\n" + audit_context.strip().split("\n", 1)[1]
+    return text + "\n\n" + note
+
+
 def _openrouter_call(api_key, model, system_prompt, chat_messages):
-    """Call OpenRouter API with automatic model fallback on rate limits."""
+    """Call OpenRouter with model fallback. Returns None if the key is rejected."""
     import urllib.request
     import urllib.error
     import json
 
-    fallback_models = [
-        model,
-        "nvidia/nemotron-nano-9b-v2:free",
-        "openai/gpt-oss-20b:free",
-        "liquid/lfm-2.5-1.2b-instruct:free",
-        "google/gemma-4-26b-a4b-it:free",
-    ]
+    fallback_models = [model] + _free_models()
     # Deduplicate while preserving order
     seen = set()
     models_to_try = []
@@ -1215,8 +1253,10 @@ def _openrouter_call(api_key, model, system_prompt, chat_messages):
             continue  # Empty response, try next model
         except urllib.error.HTTPError as e:
             last_error = f"HTTP {e.code}"
-            if e.code == 429:
-                continue  # Try next model
+            if e.code in (401, 403):
+                return None
+            if e.code in (404, 429):
+                continue  # model retired or rate-limited: try the next one
             body = e.read().decode()[:200]
             return f"Error ({e.code}): {body}"
         except Exception as e:

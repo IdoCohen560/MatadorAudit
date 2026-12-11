@@ -1,9 +1,19 @@
 [theme]
+base = "dark"
 primaryColor = "#CF0A2C"
-backgroundColor = "#0e1117"
-secondaryBackgroundColor = "#1a1a2e"
-textColor = "#ffffff"
-font = "sans serif"
+backgroundColor = "#06060b"
+secondaryBackgroundColor = "#0e0e18"
+textColor = "#e4e4e7"
+borderColor = "#1c1c2e"
+linkColor = "#ff4d6a"
+redColor = "#ef4444"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap, sans-serif"
+baseRadius = "0.625rem"
+chartCategoricalColors = ["#CF0A2C", "#71717a", "#f59e0b", "#3b82f6", "#22c55e", "#8b5cf6"]
+
+[theme.sidebar]
+backgroundColor = "#0e0e18"
+secondaryBackgroundColor = "#151522"
 
 [server]
 headless = true
