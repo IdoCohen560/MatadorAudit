@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>document.documentElement.classList.add('js')</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MatadorAudit — AI-Powered Fairness Auditing</title>
@@ -43,17 +44,18 @@
   @keyframes drawLine{from{width:0}to{width:100%}}
   @keyframes scaleIn{from{opacity:0;transform:scale(0.5)}to{opacity:1;transform:scale(1)}}
 
-  .reveal{opacity:0;transform:translateY(40px);transition:opacity 0.8s cubic-bezier(0.16,1,0.3,1),transform 0.8s cubic-bezier(0.16,1,0.3,1)}
+  .js .reveal{opacity:0;transform:translateY(40px);transition:opacity 0.8s cubic-bezier(0.16,1,0.3,1),transform 0.8s cubic-bezier(0.16,1,0.3,1)}
   .reveal.visible{opacity:1;transform:translateY(0)}
-  .reveal-left{opacity:0;transform:translateX(-40px);transition:opacity 0.8s cubic-bezier(0.16,1,0.3,1),transform 0.8s cubic-bezier(0.16,1,0.3,1)}
+  .js .reveal-left{opacity:0;transform:translateX(-40px);transition:opacity 0.8s cubic-bezier(0.16,1,0.3,1),transform 0.8s cubic-bezier(0.16,1,0.3,1)}
   .reveal-left.visible{opacity:1;transform:translateX(0)}
-  .reveal-right{opacity:0;transform:translateX(40px);transition:opacity 0.8s cubic-bezier(0.16,1,0.3,1),transform 0.8s cubic-bezier(0.16,1,0.3,1)}
+  .js .reveal-right{opacity:0;transform:translateX(40px);transition:opacity 0.8s cubic-bezier(0.16,1,0.3,1),transform 0.8s cubic-bezier(0.16,1,0.3,1)}
   .reveal-right.visible{opacity:1;transform:translateX(0)}
-  .reveal-scale{opacity:0;transform:scale(0.85);transition:opacity 0.8s cubic-bezier(0.16,1,0.3,1),transform 0.8s cubic-bezier(0.16,1,0.3,1)}
+  .js .reveal-scale{opacity:0;transform:scale(0.85);transition:opacity 0.8s cubic-bezier(0.16,1,0.3,1),transform 0.8s cubic-bezier(0.16,1,0.3,1)}
   .reveal-scale.visible{opacity:1;transform:scale(1)}
   .reveal-delay-1{transition-delay:0.1s}.reveal-delay-2{transition-delay:0.2s}
   .reveal-delay-3{transition-delay:0.3s}.reveal-delay-4{transition-delay:0.4s}
   .reveal-delay-5{transition-delay:0.5s}.reveal-delay-6{transition-delay:0.6s}
+  @media (prefers-reduced-motion:reduce){.js .reveal,.js .reveal-left,.js .reveal-right,.js .reveal-scale{opacity:1;transform:none;transition:none}}
 
   /* Pill Nav */
   .pill-nav-outer{position:fixed;top:0;width:100%;z-index:100;display:flex;justify-content:center;padding:16px 24px;pointer-events:none}
@@ -745,7 +747,7 @@ let DATA={};
 // Scroll reveal — handles all animation classes
 const observer=new IntersectionObserver((entries)=>{
   entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');observer.unobserve(e.target)}});
-},{threshold:0.08,rootMargin:'0px 0px -60px 0px'});
+},{threshold:0,rootMargin:'0px 0px 10% 0px'});  // reveal as soon as it nears the viewport
 document.querySelectorAll('.reveal,.reveal-left,.reveal-right,.reveal-scale').forEach(el=>observer.observe(el));
 
 // Counter animation

@@ -206,12 +206,9 @@ def upload_page():
                     st.success("System works evenly")
 
             with metric_cols[2]:
-                di_risk = "LOW" if di['ratio'] >= 0.8 else ("MEDIUM" if di['ratio'] >= 0.6 else "HIGH")
                 st.metric("Impact Ratio", f"{di['ratio']:.3f}")
-                if di_risk == "HIGH":
-                    st.error("Fails legal standard")
-                elif di_risk == "MEDIUM":
-                    st.warning("Close to legal line")
+                if di_risk(di['ratio']) == "HIGH":
+                    st.error("Fails the four-fifths rule")
                 else:
                     st.success("Passes legal standard")
 
@@ -284,7 +281,7 @@ def multi_audit_page():
         AUDITS['Plagiarism Detection'] = {
             'demo': 'race_ethnicity', 'outcome': 'plagiarism_flagged',
             'desc': 'Are some groups flagged for plagiarism at disproportionately higher rates?',
-            'color': '#8b5cf6',
+            'color': '#8b5cf6', 'adverse': True,
         }
     if 'admitted' in df.columns:
         AUDITS['Admissions Screening'] = {
@@ -296,7 +293,7 @@ def multi_audit_page():
         AUDITS['At-Risk Flagging'] = {
             'demo': 'race_ethnicity', 'outcome': 'at_risk_flag',
             'desc': 'Are "at-risk" prediction flags disproportionately applied to certain groups?',
-            'color': '#f59e0b',
+            'color': '#f59e0b', 'adverse': True,
         }
     if 'scholarship_awarded' in df.columns:
         AUDITS['Scholarship Allocation'] = {
@@ -338,8 +335,8 @@ def multi_audit_page():
                 'dp': engine.results['demographic_parity']['disparity'],
                 'di': engine.results['disparate_impact']['ratio'],
                 'eo': engine.results['equalized_odds']['gap'],
-                'worst': engine.group_rates().iloc[-1],
-                'best': engine.group_rates().iloc[0],
+                # For a flag (plagiarism, at-risk) the most-flagged group fares worst.
+                'worst': engine.group_rates().iloc[0 if config.get('adverse') else -1],
             }
 
     if view == "Summary Cards":
@@ -357,12 +354,8 @@ def _render_summary_cards(audit_results):
         with cols[i % 2]:
             di = data['di']
             dp = data['dp']
-            if di < 0.6 or dp > 0.15:
-                risk, risk_color = "HIGH RISK", "#ef4444"
-            elif di < 0.8 or dp > 0.08:
-                risk, risk_color = "MEDIUM", "#f59e0b"
-            else:
-                risk, risk_color = "LOW RISK", "#22c55e"
+            level = overall_risk(di, dp)
+            risk, risk_color = f"{level} RISK", RISK_COLOR[level]
 
             st.markdown(f"""
             <div style="background:rgba(255,255,255,0.03);border:1px solid {data['config']['color']}55;
@@ -379,8 +372,8 @@ def _render_summary_cards(audit_results):
                          <br><span style="font-size:11px;color:#71717a">Disparate Impact</span></div>
                     <div><span style="font-size:24px;font-weight:900">{dp:.3f}</span>
                          <br><span style="font-size:11px;color:#71717a">Parity Gap</span></div>
-                    <div><span style="font-size:14px;color:#71717a">Lowest: <strong style="color:#e4e4e7">{data['worst']['group']}</strong>
-                         at {data['worst']['rate']:.1%}</span></div>
+                    <div><span style="font-size:14px;color:#71717a">Most affected: <strong style="color:#e4e4e7">{data['worst']['group']}</strong>
+                         ({'most flagged' if data['config'].get('adverse') else 'lowest rate'}, {data['worst']['rate']:.1%})</span></div>
                 </div>
             </div>
             """, unsafe_allow_html=True)
@@ -441,22 +434,16 @@ def _render_comparison_table(audit_results):
     for name, data in audit_results.items():
         di = data['di']
         dp = data['dp']
-        if di < 0.6 or dp > 0.15:
-            risk = "HIGH"
-        elif di < 0.8 or dp > 0.08:
-            risk = "MEDIUM"
-        else:
-            risk = "LOW"
+        risk = overall_risk(di, dp)
         rows.append({
             'Audit': name,
-            'Risk Level': risk,
-            'Disparate Impact': f"{di:.4f}",
-            '4/5 Rule': 'PASS' if di >= 0.8 else 'FAIL',
-            'Parity Gap': f"{dp:.4f}",
-            'Eq. Odds Gap': fmt(data['eo'], 4),
-            'Lowest Group': data['worst']['group'],
-            'Lowest Rate': f"{data['worst']['rate']:.1%}",
-            'Highest Rate': f"{data['best']['rate']:.1%}",
+            'Risk': risk,
+            'DI': f"{di:.3f}",
+            '4/5': 'PASS' if di >= 0.8 else 'FAIL',
+            'Parity Gap': f"{dp:.3f}",
+            'EO Gap': fmt(data['eo'], 3),
+            'Most Affected': data['worst']['group'],
+            'Its Rate': f"{data['worst']['rate']:.1%}",
         })
 
     table_df = pd.DataFrame(rows)
@@ -465,10 +452,10 @@ def _render_comparison_table(audit_results):
     st.markdown("---")
     st.markdown("**How to read this table:**")
     st.markdown("""
-    - **Disparate Impact** below 0.80 fails the EEOC four-fifths rule
+    - **DI** (disparate impact) below 0.80 fails the EEOC four-fifths rule
     - **Parity Gap** above 0.10 indicates significant disparity
-    - **Risk Level** combines both metrics: HIGH = immediate review needed
-    - **Lowest Group** shows which demographic group is most disadvantaged
+    - **Risk** combines both metrics, the same rating as the Fairness Report Card
+    - **Most Affected** is the group with the worst outcome: the lowest rate, or for flags like plagiarism and at-risk, the highest
     """)
 
 
@@ -503,10 +490,9 @@ def report_page():
         st.caption("Outcome-rate gap between groups among students with the same GPA standing (at least 2.0, or below).")
 
     with c3:
-        di_risk = "LOW" if di['ratio'] >= 0.8 else ("MEDIUM" if di['ratio'] >= 0.6 else "HIGH")
         st.markdown(f"### Disparate Impact Ratio")
         st.markdown(f"## {di['ratio']:.3f}")
-        st.markdown(f"**{di_risk} RISK**")
+        st.markdown(f"**{'FAILS' if di_risk(di['ratio']) == 'HIGH' else 'PASSES'} the four-fifths rule**")
         st.caption("Ratio of lowest to highest group rate. <0.80 fails the EEOC four-fifths rule.")
 
     st.markdown("---")
@@ -793,6 +779,26 @@ def fmt(x, d=3):
     return "n/a" if x != x else f"{x:.{d}f}"
 
 
+def di_risk(ratio):
+    """Disparate impact is pass/fail under the EEOC four-fifths rule; used on every page."""
+    return "LOW" if ratio >= 0.8 else "HIGH"
+
+
+def overall_risk(di, dp):
+    """One overall audit rating (report card, summary cards, comparison table)."""
+    dp = abs(dp)
+    if di < 0.6 or dp > 0.2:
+        return "CRITICAL"
+    if di < 0.8 or dp > 0.1:
+        return "HIGH"
+    if di < 0.9 or dp > 0.05:
+        return "MEDIUM"
+    return "LOW"
+
+
+RISK_COLOR = {"CRITICAL": "#ef4444", "HIGH": "#ef4444", "MEDIUM": "#f59e0b", "LOW": "#22c55e"}
+
+
 def risk_level(disparity):
     if disparity != disparity:
         return "N/A"
@@ -818,25 +824,19 @@ def render_report_inline(engine):
     is_high_risk = di['ratio'] < 0.8 or abs(dp['disparity']) > 0.1
 
     # Overall risk
-    if di['ratio'] < 0.6 or abs(dp['disparity']) > 0.2:
-        overall_risk, risk_type = "CRITICAL", "error"
-    elif is_high_risk:
-        overall_risk, risk_type = "HIGH", "error"
-    elif di['ratio'] < 0.9 or abs(dp['disparity']) > 0.05:
-        overall_risk, risk_type = "MEDIUM", "warning"
-    else:
-        overall_risk, risk_type = "LOW", "success"
+    level = overall_risk(di['ratio'], dp['disparity'])
+    risk_type = {"CRITICAL": "error", "HIGH": "error", "MEDIUM": "warning", "LOW": "success"}[level]
 
     # Header
     st.markdown("### Fairness Report Card")
     st.markdown(f"**Audit:** `{engine.outcome_col}` by `{engine.demo_col}` | **Records:** {len(engine.df):,}")
 
     if risk_type == "error":
-        st.error(f"Overall Risk Level: {overall_risk}")
+        st.error(f"Overall Risk Level: {level}")
     elif risk_type == "warning":
-        st.warning(f"Overall Risk Level: {overall_risk}")
+        st.warning(f"Overall Risk Level: {level}")
     else:
-        st.success(f"Overall Risk Level: {overall_risk}")
+        st.success(f"Overall Risk Level: {level}")
 
     st.markdown("---")
 
@@ -1504,7 +1504,7 @@ def generate_pdf_report(engine):
         ('Demographic Parity Gap', f'{dp:.4f}', risk_level(dp)),
         ('Equalized Odds Gap', fmt(eo, 4), risk_level(eo)),
         ('Disparate Impact Ratio', f'{di:.4f}',
-         'LOW' if di >= 0.8 else ('MEDIUM' if di >= 0.6 else 'HIGH')),
+         di_risk(di)),
     ]
 
     for name, val, risk in metrics:
