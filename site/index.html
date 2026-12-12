@@ -801,27 +801,44 @@ function toggleMethod(header){
 const plotLayout={paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#8b8b94',family:'Inter'},xaxis:{gridcolor:'rgba(255,255,255,0.03)',fixedrange:true},yaxis:{gridcolor:'rgba(255,255,255,0.03)',fixedrange:true},margin:{t:40,b:80,l:50,r:20},dragmode:false};
 const plotConfig={responsive:true,displayModeBar:false,scrollZoom:false,doubleClick:false,staticPlot:false};
 
+// Same rules as the app (src/app.py risk_level / di_risk / overall_risk), so badges and narrative cannot disagree.
+const riskLevel=v=>Math.abs(v)>0.15?'HIGH':(Math.abs(v)>0.08?'MEDIUM':'LOW');
+const diRisk=r=>r>=0.8?'LOW':'HIGH';
+function overallRisk(di,dp,eo){const g=Math.max(Math.abs(dp),Number.isFinite(eo)?Math.abs(eo):0);if(di<0.6||g>0.2)return'CRITICAL';if(di<0.8||g>0.1)return'HIGH';if(di<0.9||g>0.05)return'MEDIUM';return'LOW'}
+const LV={LOW:['low','LOW RISK','#4ade80'],MEDIUM:['med','MEDIUM','#fbbf24'],HIGH:['high','HIGH RISK','#f87171'],CRITICAL:['high','CRITICAL','#f87171']};
 function riskBadge(val,type){
-  if(type==='di'){
-    if(val>=0.8)return'<span class="risk-badge risk-low"><span class="risk-dot low"></span>LOW RISK</span>';
-    if(val>=0.6)return'<span class="risk-badge risk-med"><span class="risk-dot med"></span>MEDIUM</span>';
-    return'<span class="risk-badge risk-high"><span class="risk-dot high"></span>HIGH RISK</span>';
-  }
-  if(Math.abs(val)>0.15)return'<span class="risk-badge risk-high"><span class="risk-dot high"></span>HIGH RISK</span>';
-  if(Math.abs(val)>0.08)return'<span class="risk-badge risk-med"><span class="risk-dot med"></span>MEDIUM</span>';
-  return'<span class="risk-badge risk-low"><span class="risk-dot low"></span>LOW RISK</span>';
+  const [c,t]=LV[type==='di'?diRisk(val):riskLevel(val)];
+  return`<span class="risk-badge risk-${c}"><span class="risk-dot ${c}"></span>${t}</span>`;
 }
 
 function renderReport(){
   const m=DATA.aid.metrics,dp=m.demographic_parity,eo=m.equalized_odds,di=m.disparate_impact;
+  const col=(lv)=>LV[lv][2];
   document.getElementById('metrics-row').innerHTML=`
-    <div class="metric-box"><div class="val" style="color:${Math.abs(dp.disparity)>0.1?'#f87171':'#4ade80'}">${dp.disparity.toFixed(3)}</div><div class="lbl">Demographic Parity Gap</div>${riskBadge(dp.disparity)}<div class="desc">Difference between highest and lowest group outcome rates</div></div>
-    <div class="metric-box"><div class="val" style="color:${Math.abs(eo.gap)>0.1?'#f87171':'#4ade80'}">${eo.gap.toFixed(3)}</div><div class="lbl">Equalized Odds Gap</div>${riskBadge(eo.gap)}<div class="desc">Gap between groups among equally qualified students (GPA 2.0+ vs below)</div></div>
-    <div class="metric-box"><div class="val" style="color:${di.ratio<0.8?'#fbbf24':'#4ade80'}">${di.ratio.toFixed(3)}</div><div class="lbl">Disparate Impact Ratio</div>${riskBadge(di.ratio,'di')}<div class="desc">EEOC four-fifths rule: below 0.80 = potential discrimination</div></div>`;
+    <div class="metric-box"><div class="val" style="color:${col(riskLevel(dp.disparity))}">${dp.disparity.toFixed(3)}</div><div class="lbl">Demographic Parity Gap</div>${riskBadge(dp.disparity)}<div class="desc">Difference between highest and lowest group outcome rates</div></div>
+    <div class="metric-box"><div class="val" style="color:${col(riskLevel(eo.gap))}">${eo.gap.toFixed(3)}</div><div class="lbl">Equalized Odds Gap</div>${riskBadge(eo.gap)}<div class="desc">Gap between groups among equally qualified students (GPA 2.0+ vs below)</div></div>
+    <div class="metric-box"><div class="val" style="color:${col(diRisk(di.ratio))}">${di.ratio.toFixed(3)}</div><div class="lbl">Disparate Impact Ratio</div>${riskBadge(di.ratio,'di')}<div class="desc">EEOC four-fifths rule: below 0.80 = potential discrimination</div></div>`;
   const rates=DATA.aid.rates;
   Plotly.newPlot('chart-rates',[{x:rates.map(r=>r.group),y:rates.map(r=>r.rate),type:'bar',marker:{color:rates.map(r=>r.rate<0.88?'#ef4444':(r.rate<0.93?'#f59e0b':'#22c55e')),line:{width:0}},text:rates.map(r=>(r.rate*100).toFixed(1)+'%'),textposition:'inside',insidetextanchor:'middle',textfont:{color:'#e4e4e7',size:13}}],{...plotLayout,title:{text:'Financial Aid Approval Rate by Race/Ethnicity',font:{color:'#e4e4e7',size:16,family:'Inter'}},yaxis:{...plotLayout.yaxis,range:[0,1.15],tickformat:'.0%'},height:380},plotConfig);
   const worst=rates[rates.length-1],best=rates[0],gap=((best.rate-worst.rate)*100).toFixed(1);
-  document.getElementById('report-text').innerHTML=`<strong>Finding:</strong> <strong>${worst.group}</strong> students have the lowest financial aid approval rate at <strong>${(worst.rate*100).toFixed(1)}%</strong>, compared to <strong>${(best.rate*100).toFixed(1)}%</strong> for <strong>${best.group}</strong> students &mdash; a gap of <strong>${gap} percentage points</strong>.<br><br><strong>Root Cause:</strong> Proxy analysis shows the "predicted persistence" variable correlates strongly with zip code, which correlates with race/ethnicity in the CSUN student population. This constitutes proxy discrimination &mdash; the model effectively "knows" race through neutral-seeming variables.<br><br><strong>Recommended Action:</strong> Review and re-weight the "predicted persistence" variable. Use the What-If Simulator to find thresholds that maintain prediction accuracy while reducing demographic disparity.<br><br><span class="risk-badge risk-high" style="font-size:13px"><span class="risk-dot high"></span>IMMEDIATE ACTION RECOMMENDED</span>`;
+  const pct=v=>(v*100).toFixed(1)+'%',fmtR=r=>(r>0?'+':'')+r.toFixed(3),name=c=>c.replace(/_/g,' ');
+  // Proxies, excluding the audited outcome itself.
+  const prox=DATA.proxies.filter(p=>p.column!=='financial_aid_approved');
+  const top=prox[0],pp=prox.find(p=>p.column==='predicted_persistence');
+  const level=overallRisk(di.ratio,dp.disparity,eo.gap);
+  const flagged=[riskLevel(dp.disparity)!=='LOW'&&`a demographic parity gap of ${dp.disparity.toFixed(3)} (${riskLevel(dp.disparity)})`,
+    riskLevel(eo.gap)!=='LOW'&&`an equalized odds gap of ${eo.gap.toFixed(3)} (${riskLevel(eo.gap)}): students with the same GPA standing are approved at different rates`].filter(Boolean);
+  const action={CRITICAL:'IMMEDIATE ACTION RECOMMENDED',HIGH:'ACTION RECOMMENDED',MEDIUM:'REVIEW RECOMMENDED',LOW:'NO ACTION NEEDED'}[level];
+  document.getElementById('report-text').innerHTML=
+    `<strong>Finding:</strong> <strong>${worst.group}</strong> students have the lowest financial aid approval rate at <strong>${pct(worst.rate)}</strong>, compared to <strong>${pct(best.rate)}</strong> for <strong>${best.group}</strong> students &mdash; a gap of <strong>${gap} percentage points</strong>. `+
+    `The disparate impact ratio is <strong>${di.ratio.toFixed(3)}</strong>, which ${di.ratio>=0.8?'passes':'fails'} the EEOC four-fifths rule`+
+    (flagged.length?`, but the audit flags ${flagged.join(' and ')}.`:'.')+
+    `<br><br><strong>Possible proxies:</strong> the variable most correlated with race/ethnicity is <strong>${name(top.column)}</strong> (r = ${fmtR(top.correlation)}, ${top.risk})`+
+    (pp?`; the <strong>predicted persistence</strong> score used for aid decisions correlates at r = ${fmtR(pp.correlation)} (${pp.risk})`:'')+
+    `. Correlation alone does not prove discrimination; see the Proxy Detection tab for every variable.`+
+    `<br><br><strong>Recommended action:</strong> `+(level==='LOW'?'No metric crosses a risk threshold. Re-run the audit when the model or data changes.':
+      `Review the variables above, starting with ${pp?'predicted persistence':name(top.column)}. Use the What-If Simulator to find a threshold that keeps accuracy while narrowing the gap.`)+
+    `<br><br><span class="risk-badge risk-${LV[level][0]}" style="font-size:13px"><span class="risk-dot ${LV[level][0]}"></span>${level} RISK &middot; ${action}</span>`;
 }
 
 function renderProxies(){

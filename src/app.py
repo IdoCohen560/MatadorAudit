@@ -354,7 +354,7 @@ def _render_summary_cards(audit_results):
         with cols[i % 2]:
             di = data['di']
             dp = data['dp']
-            level = overall_risk(di, dp)
+            level = overall_risk(di, dp, data['eo'])
             risk, risk_color = f"{level} RISK", RISK_COLOR[level]
 
             st.markdown(f"""
@@ -434,7 +434,7 @@ def _render_comparison_table(audit_results):
     for name, data in audit_results.items():
         di = data['di']
         dp = data['dp']
-        risk = overall_risk(di, dp)
+        risk = overall_risk(di, dp, data['eo'])
         rows.append({
             'Audit': name,
             'Risk': risk,
@@ -784,14 +784,15 @@ def di_risk(ratio):
     return "LOW" if ratio >= 0.8 else "HIGH"
 
 
-def overall_risk(di, dp):
-    """One overall audit rating (report card, summary cards, comparison table)."""
-    dp = abs(dp)
-    if di < 0.6 or dp > 0.2:
+def overall_risk(di, dp, eo=float('nan')):
+    """One overall audit rating (report card, summary cards, comparison table, landing page JS).
+    Never milder than any single metric's badge; an unavailable EO gap (NaN) is ignored."""
+    gap = max(abs(dp), 0 if eo != eo else abs(eo))
+    if di < 0.6 or gap > 0.2:
         return "CRITICAL"
-    if di < 0.8 or dp > 0.1:
+    if di < 0.8 or gap > 0.1:
         return "HIGH"
-    if di < 0.9 or dp > 0.05:
+    if di < 0.9 or gap > 0.05:
         return "MEDIUM"
     return "LOW"
 
@@ -824,7 +825,7 @@ def render_report_inline(engine):
     is_high_risk = di['ratio'] < 0.8 or abs(dp['disparity']) > 0.1
 
     # Overall risk
-    level = overall_risk(di['ratio'], dp['disparity'])
+    level = overall_risk(di['ratio'], dp['disparity'], eo['gap'])
     risk_type = {"CRITICAL": "error", "HIGH": "error", "MEDIUM": "warning", "LOW": "success"}[level]
 
     # Header
