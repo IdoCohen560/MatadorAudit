@@ -892,7 +892,8 @@ function kbEntries(){
     if(Array.isArray(v)){out.push({label,text:v.filter(x=>typeof x==='string').join(' • ')});v.filter(x=>typeof x!=='string').forEach(x=>walk(x,label));return}
     if(typeof v==='object'){
       const flat=Object.values(v).every(x=>typeof x==='string');
-      if(flat&&Object.keys(v).length<=6)out.push({label,text:Object.entries(v).map(([k,x])=>label==='faq'?x:k.replace(/_/g,' ')+': '+x).join(' ')});
+      // A small flat object (e.g. one metric's what/formula/source) answers best as a whole.
+      if(flat&&Object.keys(v).length<=6&&label!=='faq'){out.push({label,text:Object.entries(v).map(([k,x])=>k==='what'?x:k.charAt(0).toUpperCase()+k.slice(1).replace(/_/g,' ')+': '+x).join(' ')});return}
       for(const [k,x] of Object.entries(v)){walk(x,(label==='faq'?k:label+' '+k.replace(/_/g,' ')))}
     }
   })(KNOWLEDGE||{},'');
