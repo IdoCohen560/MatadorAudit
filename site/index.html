@@ -940,7 +940,7 @@ function sendChat(){
 </button>
 
 <!-- Chat Widget -->
-<div id="chat-widget" style="display:none;position:fixed;bottom:28px;right:28px;width:380px;height:520px;background:var(--surface);border:1px solid var(--border);border-radius:20px;flex-direction:column;overflow:hidden;z-index:200;box-shadow:0 16px 48px rgba(0,0,0,0.4);animation:fadeUp 0.3s cubic-bezier(0.16,1,0.3,1)">
+<div id="chat-widget" style="display:none;position:fixed;bottom:min(28px,3vw);right:min(28px,3vw);width:min(380px,calc(100vw - 24px));height:min(520px,calc(100dvh - 24px));background:var(--surface);border:1px solid var(--border);border-radius:20px;flex-direction:column;overflow:hidden;z-index:200;box-shadow:0 16px 48px rgba(0,0,0,0.4);animation:fadeUp 0.3s cubic-bezier(0.16,1,0.3,1)">
   <!-- Header -->
   <div style="padding:16px 20px;background:var(--red);display:flex;align-items:center;justify-content:space-between">
     <div>
