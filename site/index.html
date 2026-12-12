@@ -122,7 +122,6 @@
   /* Dashboard */
   .dashboard{background:var(--surface);border:1px solid var(--border);border-radius:20px;box-shadow:0 8px 32px rgba(0,0,0,0.2);overflow:hidden}
   .dash-body{overflow-x:auto;-webkit-overflow-scrolling:touch}
-  .dash-panel.active .chart-container{min-width:600px}
   .dash-body{padding:36px}
   .dash-titlebar{background:var(--surface2);padding:16px 20px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border)}
   .dash-dot{width:12px;height:12px;border-radius:50%}
@@ -159,6 +158,7 @@
   .proxy-bar{height:100%;border-radius:6px;transition:width 0.8s ease}
   .proxy-val{min-width:60px;text-align:right;font-weight:800;font-size:15px;font-family:'Inter',monospace}
   .proxy-risk{min-width:70px;text-align:center;font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px}
+  @media (max-width:600px){.proxy-item{flex-wrap:wrap;gap:8px 12px}.proxy-name{min-width:0;flex-basis:100%}.proxy-bar-wrap{flex:1 1 100px}}
 
   /* Simulator */
   .sim-slider-wrap{background:var(--surface2);border-radius:14px;padding:28px;margin-bottom:24px;border:1px solid var(--border)}
@@ -819,7 +819,7 @@ function renderReport(){
     <div class="metric-box"><div class="val" style="color:${col(riskLevel(eo.gap))}">${eo.gap.toFixed(3)}</div><div class="lbl">Equalized Odds Gap</div>${riskBadge(eo.gap)}<div class="desc">Gap between groups among equally qualified students (GPA 2.0+ vs below)</div></div>
     <div class="metric-box"><div class="val" style="color:${col(diRisk(di.ratio))}">${di.ratio.toFixed(3)}</div><div class="lbl">Disparate Impact Ratio</div>${riskBadge(di.ratio,'di')}<div class="desc">EEOC four-fifths rule: below 0.80 = potential discrimination</div></div>`;
   const rates=DATA.aid.rates;
-  Plotly.newPlot('chart-rates',[{x:rates.map(r=>r.group),y:rates.map(r=>r.rate),type:'bar',marker:{color:rates.map(r=>r.rate<0.88?'#ef4444':(r.rate<0.93?'#f59e0b':'#22c55e')),line:{width:0}},text:rates.map(r=>(r.rate*100).toFixed(1)+'%'),textposition:'inside',insidetextanchor:'middle',textfont:{color:'#e4e4e7',size:13}}],{...plotLayout,title:{text:'Financial Aid Approval Rate by Race/Ethnicity',font:{color:'#e4e4e7',size:16,family:'Inter'}},yaxis:{...plotLayout.yaxis,range:[0,1.15],tickformat:'.0%'},height:380},plotConfig);
+  Plotly.newPlot('chart-rates',[{x:rates.map(r=>r.group),y:rates.map(r=>r.rate),type:'bar',marker:{color:rates.map(r=>r.rate<0.88?'#ef4444':(r.rate<0.93?'#f59e0b':'#22c55e')),line:{width:0}},text:rates.map(r=>(r.rate*100).toFixed(1)+'%'),textposition:'inside',insidetextanchor:'middle',textfont:{color:'#e4e4e7',size:13}}],{...plotLayout,title:{text:innerWidth<600?'Financial Aid Approval Rate<br>by Race/Ethnicity':'Financial Aid Approval Rate by Race/Ethnicity',font:{color:'#e4e4e7',size:16,family:'Inter'}},xaxis:{...plotLayout.xaxis,automargin:true},yaxis:{...plotLayout.yaxis,range:[0,1.15],tickformat:'.0%'},margin:{...plotLayout.margin,t:innerWidth<600?64:40},height:innerWidth<600?460:380},plotConfig);
   const worst=rates[rates.length-1],best=rates[0],gap=((best.rate-worst.rate)*100).toFixed(1);
   const pct=v=>(v*100).toFixed(1)+'%',fmtR=r=>(r>0?'+':'')+r.toFixed(3),name=c=>c.replace(/_/g,' ');
   // Proxies, excluding the audited outcome itself.
