@@ -9,6 +9,13 @@ import plotly.graph_objects as go
 # Ensure src/ is on the path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
+# Streamlit Cloud re-reads this script on deploy but keeps imported modules cached until a manual
+# reboot, so engine fixes would not go live. Reloading is cheap (pure-python, no heavy init).
+import importlib
+import fairness_engine
+import report_generator
+importlib.reload(fairness_engine)
+importlib.reload(report_generator)
 from fairness_engine import FairnessEngine
 from report_generator import ReportGenerator
 
