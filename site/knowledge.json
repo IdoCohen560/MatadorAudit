@@ -42,8 +42,8 @@
       "source": "EEOC Uniform Guidelines on Employee Selection Procedures, 29 C.F.R. Part 1607 (1978). Legal precedent: Griggs v. Duke Power Co., 401 U.S. 424 (1971)"
     },
     "equalized_odds": {
-      "what": "Measures whether the system's true positive rate is equal across demographic groups. A system can be accurate overall but perform unevenly for different groups.",
-      "formula": "EO Gap = max(TPR_group) - min(TPR_group)",
+      "what": "Measures whether equally qualified students get the same outcome regardless of group. MatadorAudit treats a GPA of at least 2.0 as qualified and compares outcome rates between groups among qualified students (true positive rate) and among the rest (false positive rate).",
+      "formula": "EO Gap = the larger of [max - min group rate among GPA 2.0+] and [max - min group rate among GPA below 2.0], groups of 30+ students",
       "source": "Hardt, Price & Srebro, 'Equality of Opportunity in Supervised Learning,' NeurIPS 2016"
     },
     "proxy_detection": {
@@ -75,7 +75,7 @@
     "Does MatadorAudit use real student data?": "No. All data is synthetic, modeled on publicly available institutional data. No real student data is accessed or stored.",
     "Do I need to know statistics?": "No. MatadorAudit explains everything in plain English with color-coded risk levels (green = fair, red = disparity detected).",
     "What should I do if the audit finds a problem?": "The report includes specific next steps: who to contact (Financial Aid Director, Office of Equity and Diversity, etc.), what to investigate, and how to use the What-If Simulator to explore solutions.",
-    "Is the AI Q&A free?": "Yes. The built-in Q&A uses OpenRouter with free open-source models. No API key or payment needed.",
+    "Is the AI Q&A free?": "Yes. The live tool's Q&A uses OpenRouter with free open-source models, and falls back to built-in answers built from your audit numbers when live AI is unavailable. You can also paste your own OpenRouter, Claude, OpenAI or Gemini key.",
     "Can I use my own data?": "Yes. Upload any CSV file with demographic and outcome columns. MatadorAudit auto-detects the relevant columns.",
     "What is the four-fifths rule?": "The EEOC four-fifths (80%) rule states that if a selection rate for a protected group is less than 80% of the rate for the highest group, it constitutes evidence of potential adverse impact under Title VII of the Civil Rights Act.",
     "What is proxy discrimination?": "When an AI system does not use race directly but uses variables that correlate with race (like zip code), it can effectively discriminate based on race without ever seeing it. MatadorAudit detects these hidden correlations."

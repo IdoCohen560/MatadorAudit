@@ -14,6 +14,7 @@ Metrics implemented are based on established fairness research and legal standar
 - Equalized Odds:
   Hardt, Price & Srebro, "Equality of Opportunity in Supervised Learning," NeurIPS 2016.
   Requires equal true positive and false positive rates across groups.
+  Ground truth here: GPA >= 2.0 (see _equalized_odds).
 
 - Proxy Discrimination Detection (Point-Biserial Correlation):
   Pearson, K. (1909). "On a New Method of Determining Correlation."
@@ -65,9 +66,19 @@ class FairnessEngine:
 
     def _ensure_binary_outcome(self):
         col = self.df[self.outcome_col]
-        if col.dtype == 'object':
-            self.df[self.outcome_col] = col.map({'True': True, 'False': False, 'Yes': True, 'No': False})
-        self.df[self.outcome_col] = self.df[self.outcome_col].astype(bool)
+        if pd.api.types.is_bool_dtype(col):
+            return
+        if pd.api.types.is_numeric_dtype(col):
+            if set(col.dropna().unique()) <= {0, 1}:
+                self.df[self.outcome_col] = col == 1
+            else:
+                # Continuous score: positive means a high score. 0-1 scores use the dashboard's 0.75 cut, others the median.
+                cut = 0.75 if col.between(0, 1).all() else col.median()
+                self.df[self.outcome_col] = col >= cut
+            return
+        # Text labels (object or pandas 3 "str" dtype): astype(bool) would make every non-empty string True.
+        self.df[self.outcome_col] = col.astype(str).str.strip().str.lower().isin(
+            ['true', 'yes', 'y', '1', 'approved', 'accepted', 'admitted', 'selected'])
 
     def _demographic_parity(self):
         """Max difference in positive outcome rate across groups."""
@@ -81,10 +92,25 @@ class FairnessEngine:
         }
 
     def _equalized_odds(self):
-        """Gap in true positive rates across groups (simplified)."""
-        rates = self.df.groupby(self.demo_col)[self.outcome_col].mean()
-        gap = rates.max() - rates.min()
-        return {'gap': float(gap)}
+        """Hardt et al.: outcome-rate gap between groups among equally qualified students.
+
+        Ground truth is GPA >= 2.0 (satisfactory academic progress). The gap is the larger of the
+        between-group gaps among qualified (true positive rate) and unqualified (false positive rate)
+        students, using groups with at least 30 students. Without a gpa column it cannot be computed.
+        """
+        if 'gpa' not in self.df.columns:
+            return {'gap': float('nan'), 'available': False}
+        qualified = self.df['gpa'] >= 2.0
+        gaps = []
+        for mask in (qualified, ~qualified):
+            sub = self.df[mask]
+            counts = sub.groupby(self.demo_col)[self.outcome_col].count()
+            rates = sub.groupby(self.demo_col)[self.outcome_col].mean()[counts >= 30]
+            if len(rates) > 1:
+                gaps.append(rates.max() - rates.min())
+        if not gaps:
+            return {'gap': float('nan'), 'available': False}
+        return {'gap': float(max(gaps)), 'available': True}
 
     def _disparate_impact(self):
         """Ratio of lowest group rate to highest (four-fifths rule)."""

@@ -188,7 +188,7 @@ def upload_page():
 
             with metric_cols[1]:
                 risk = risk_level(eo['gap'])
-                st.metric("Odds Gap", f"{eo['gap']:.3f}")
+                st.metric("Odds Gap", fmt(eo['gap']))
                 if risk == "HIGH":
                     st.error("System works unevenly")
                 elif risk == "MEDIUM":
@@ -394,8 +394,8 @@ def _render_detailed_charts(audit_results):
         st.metric("Demographic Parity Gap", f"{data['dp']:.4f}")
         st.caption("Difference between highest and lowest group rates. >0.10 = concern.")
     with c2:
-        st.metric("Equalized Odds Gap", f"{data['eo']:.4f}")
-        st.caption("Gap in true positive rates across groups.")
+        st.metric("Equalized Odds Gap", fmt(data['eo'], 4))
+        st.caption("Outcome-rate gap between groups among students with the same GPA standing (at least 2.0, or below).")
     with c3:
         di_pass = "PASS" if data['di'] >= 0.8 else "FAIL"
         st.metric("Disparate Impact Ratio", f"{data['di']:.4f}")
@@ -444,7 +444,7 @@ def _render_comparison_table(audit_results):
             'Disparate Impact': f"{di:.4f}",
             '4/5 Rule': 'PASS' if di >= 0.8 else 'FAIL',
             'Parity Gap': f"{dp:.4f}",
-            'Eq. Odds Gap': f"{data['eo']:.4f}",
+            'Eq. Odds Gap': fmt(data['eo'], 4),
             'Lowest Group': data['worst']['group'],
             'Lowest Rate': f"{data['worst']['rate']:.1%}",
             'Highest Rate': f"{data['best']['rate']:.1%}",
@@ -489,9 +489,9 @@ def report_page():
     with c2:
         risk = risk_level(eo['gap'])
         st.markdown(f"### Equalized Odds Gap")
-        st.markdown(f"## {eo['gap']:.3f}")
+        st.markdown(f"## {fmt(eo['gap'])}")
         st.markdown(f"**{risk} RISK**")
-        st.caption("Difference in true positive rates across groups.")
+        st.caption("Outcome-rate gap between groups among students with the same GPA standing (at least 2.0, or below).")
 
     with c3:
         di_risk = "LOW" if di['ratio'] >= 0.8 else ("MEDIUM" if di['ratio'] >= 0.6 else "HIGH")
@@ -710,7 +710,7 @@ def simulator_page():
     with c3:
         orig_eo = orig['equalized_odds']['gap']
         sim_eo = sim['equalized_odds']['gap']
-        st.metric("Eq. Odds Gap", f"{sim_eo:.3f}", f"{sim_eo - orig_eo:+.3f}",
+        st.metric("Eq. Odds Gap", fmt(sim_eo), None if sim_eo != sim_eo or orig_eo != orig_eo else f"{sim_eo - orig_eo:+.3f}",
                   delta_color="inverse")
 
     with c4:
@@ -774,7 +774,14 @@ def detect_outcome_cols(df):
     return [c for c in df.columns if any(k in c.lower() for k in outcome_keywords)]
 
 
+def fmt(x, d=3):
+    """Format a metric; NaN means it could not be computed for this data (e.g. equalized odds without a gpa column)."""
+    return "n/a" if x != x else f"{x:.{d}f}"
+
+
 def risk_level(disparity):
+    if disparity != disparity:
+        return "N/A"
     if abs(disparity) > 0.15:
         return "HIGH"
     elif abs(disparity) > 0.08:
@@ -845,11 +852,12 @@ def render_report_inline(engine):
         *Source: Griggs v. Duke Power Co., 401 U.S. 424 (1971)*
         """)
 
-    with st.expander(f"Equalized Odds Gap: **{eo['gap']:.3f}**", expanded=True):
+    with st.expander(f"Equalized Odds Gap: **{fmt(eo['gap'])}**", expanded=True):
         st.markdown(f"""
-        Whether the system performs equally well across groups, not just on average.
-        A system can be accurate overall but still have very different error rates for
-        different demographics.
+        Whether equally qualified students get the same outcome regardless of group.
+        MatadorAudit treats GPA of at least 2.0 as "qualified" and reports the larger
+        between-group gap among qualified and among unqualified students.
+        Shows n/a when the data has no gpa column.
 
         *Source: Hardt, Price & Srebro, "Equality of Opportunity in Supervised Learning," NeurIPS 2016*
         """)
@@ -1039,7 +1047,7 @@ Current audit results:
 - Records: {len(engine.df):,}
 - Demographic Parity Gap: {dp:.4f}
 - Disparate Impact Ratio: {di:.4f} ({'PASSES' if di >= 0.8 else 'FAILS'} four-fifths rule)
-- Equalized Odds Gap: {r['equalized_odds']['gap']:.4f}
+- Equalized Odds Gap: {fmt(r['equalized_odds']['gap'], 4)}
 - Highest outcome group: {best['group']} at {best['rate']:.1%}
 - Lowest outcome group: {worst['group']} at {worst['rate']:.1%}
 - Gap: {best['rate'] - worst['rate']:.1%}
@@ -1200,8 +1208,13 @@ def _offline_answer(prompt, audit_context):
     note = ("*Live AI is unavailable right now, so this is a built-in answer. "
             "For free-form questions, add a free [OpenRouter](https://openrouter.ai) key under Settings.*")
     text = next((a for k, a in OFFLINE_ANSWERS.items() if k in prompt.lower()), None)
+    if text is None and audit_context:
+        # Free-form question: the loaded audit's numbers are still the most useful built-in answer.
+        text = ("I can't answer free-form questions without live AI, but here is what your loaded audit shows. "
+                "A disparate impact ratio below **0.80** fails the four-fifths rule; a gap above **0.10** is worth reviewing.")
     if text is None:
-        return "Live AI is unavailable right now. Try one of the suggested questions, or add a free [OpenRouter](https://openrouter.ai) key under Settings."
+        return ("Live AI is unavailable right now, and no audit is loaded yet. Run an analysis on **Upload & Analyze**, "
+                "or try a suggested question. For free-form answers, add a free [OpenRouter](https://openrouter.ai) key under Settings.")
     if audit_context:
         text += "\n\n**Your audit:**\n" + audit_context.strip().split("\n", 1)[1]
     return text + "\n\n" + note
@@ -1413,7 +1426,7 @@ def export_page():
                     'Passes Four-Fifths Rule', 'Highest Rate Group', 'Lowest Rate Group'],
         'Value': [
             f"{results['demographic_parity']['disparity']:.4f}",
-            f"{results['equalized_odds']['gap']:.4f}",
+            fmt(results['equalized_odds']['gap'], 4),
             f"{results['disparate_impact']['ratio']:.4f}",
             str(results['disparate_impact'].get('passes_four_fifths', 'N/A')),
             results['demographic_parity']['max_group'],
@@ -1471,7 +1484,7 @@ def generate_pdf_report(engine):
 
     metrics = [
         ('Demographic Parity Gap', f'{dp:.4f}', risk_level(dp)),
-        ('Equalized Odds Gap', f'{eo:.4f}', risk_level(eo)),
+        ('Equalized Odds Gap', fmt(eo, 4), risk_level(eo)),
         ('Disparate Impact Ratio', f'{di:.4f}',
          'LOW' if di >= 0.8 else ('MEDIUM' if di >= 0.6 else 'HIGH')),
     ]
