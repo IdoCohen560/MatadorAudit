@@ -41,7 +41,7 @@ Write the report with these sections:
 Use HTML formatting. Be direct, specific, and avoid jargon. This report will be read by a financial aid director or department chair, not a data scientist."""
 
         message = self.client.messages.create(
-            model="claude-sonnet-4-20250514",
+            model="claude-sonnet-5-5",
             max_tokens=2000,
             messages=[{"role": "user", "content": prompt}],
         )

@@ -519,10 +519,15 @@ def report_page():
         api_key = st.text_input("Anthropic API Key", type="password")
         if api_key and st.button("Generate Report"):
             with st.spinner("Claude is analyzing your fairness data..."):
-                gen = ReportGenerator(api_key)
-                report = gen.generate(engine)
+                try:
+                    report = ReportGenerator(api_key).generate(engine)
+                except Exception as e:  # bad key, retired model, network: show why, keep the built-in report
+                    report = None
+                    st.error(f"Claude could not generate the report ({type(e).__name__}). Check the key; the built-in report is below.")
+                    render_report_inline(engine)
+            if report:
                 st.session_state.report = report
-            st.markdown(f"<div class='report-box'>{report}</div>", unsafe_allow_html=True)
+                st.markdown(f"<div class='report-box'>{report}</div>", unsafe_allow_html=True)
     else:
         # Native Streamlit report
         render_report_inline(engine)
@@ -1319,13 +1324,17 @@ def _qa_claude(system_prompt):
                 client = anthropic.Anthropic(api_key=api_key)
                 messages = [{'role': m['role'], 'content': m['content']}
                             for m in st.session_state.qa_messages]
-                response = client.messages.create(
-                    model="claude-sonnet-4-20250514",
-                    max_tokens=1500,
-                    system=system_prompt,
-                    messages=messages,
-                )
-                reply = response.content[0].text
+                try:
+                    response = client.messages.create(
+                        model="claude-sonnet-5-5",
+                        max_tokens=1500,
+                        system=system_prompt,
+                        messages=messages,
+                    )
+                    reply = response.content[0].text
+                except Exception as e:  # bad key or outage: fall back to the built-in answers
+                    reply = (f"*Claude is unavailable ({type(e).__name__}); check your key.*\n\n"
+                             + _offline_answer(messages[-1]['content'], ""))
             st.markdown(reply)
         st.session_state.qa_messages.append({'role': 'assistant', 'content': reply})
 
@@ -1394,7 +1403,7 @@ Please answer in plain English. Explain any technical terms. Be specific about w
                         elif provider_id == "google":
                             import google.generativeai as genai
                             genai.configure(api_key=api_key)
-                            model = genai.GenerativeModel('gemini-1.5-flash')
+                            model = genai.GenerativeModel('gemini-3.8-flash')
                             full = system_prompt + "\n\nUser: " + prompt
                             resp = model.generate_content(full)
                             reply = resp.text
