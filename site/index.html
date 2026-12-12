@@ -377,7 +377,7 @@
           <h3 style="font-size:17px;margin-bottom:8px">Auditing multiple university systems</h3>
           <p style="color:var(--text-dim);font-size:14px;line-height:1.7;margin:0">Bias can appear in any AI-driven system. Below are four additional audits showing outcome rates by race/ethnicity. <strong style="color:var(--text)">When bars are roughly equal across groups, the system is fair. When one group's bar is significantly lower, there is a disparity that needs investigation.</strong></p>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;min-width:700px" id="audits-grid">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:32px" id="audits-grid">
           <div>
             <h4 style="margin-bottom:4px;color:var(--blue);font-weight:800">STEM Recommendation Quality</h4>
             <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">Rate of students receiving high-quality STEM course recommendations</p>
@@ -835,7 +835,7 @@ function renderProxies(){
 
 function renderProxyChart(){
   const proxies=DATA.proxies;
-  Plotly.newPlot('chart-proxy',[{y:proxies.map(p=>p.column.replace(/_/g,' ')),x:proxies.map(p=>Math.abs(p.correlation)),type:'bar',orientation:'h',marker:{color:proxies.map(p=>p.risk==='HIGH'?'#ef4444':(p.risk==='MEDIUM'?'#f59e0b':'#22c55e'))},text:proxies.map(p=>`r = ${p.correlation>0?'+':''}${p.correlation.toFixed(3)}`),textposition:'inside',insidetextanchor:'middle',textfont:{color:'#e4e4e7',size:12}}],{...plotLayout,title:{text:'Proxy Correlation Strength with Race/Ethnicity',font:{color:'#e4e4e7',size:15,family:'Inter'}},xaxis:{...plotLayout.xaxis,title:'Absolute correlation'},yaxis:{...plotLayout.yaxis,automargin:true},margin:{t:50,b:50,l:180,r:80},height:300},plotConfig);
+  Plotly.newPlot('chart-proxy',[{y:proxies.map(p=>p.column.replace(/_/g,' ')),x:proxies.map(p=>Math.abs(p.correlation)),type:'bar',orientation:'h',marker:{color:proxies.map(p=>p.risk==='HIGH'?'#ef4444':(p.risk==='MEDIUM'?'#f59e0b':'#22c55e'))},text:proxies.map(p=>`r = ${p.correlation>0?'+':''}${p.correlation.toFixed(3)}`),textposition:'inside',insidetextanchor:'middle',textfont:{color:'#e4e4e7',size:12}}],{...plotLayout,title:{text:'Proxy Correlation Strength with Race/Ethnicity',font:{color:'#e4e4e7',size:15,family:'Inter'}},xaxis:{...plotLayout.xaxis,type:'linear',rangemode:'tozero',title:'Absolute correlation'},yaxis:{...plotLayout.yaxis,type:'category',autorange:'reversed',automargin:true},margin:{t:50,b:50,l:180,r:80},height:300},plotConfig);
 }
 
 function renderSimulator(){

@@ -73,7 +73,7 @@ class FairnessEngine:
                 self.df[self.outcome_col] = col == 1
             else:
                 # Continuous score: positive means a high score. 0-1 scores use the dashboard's 0.75 cut, others the median.
-                cut = 0.75 if col.between(0, 1).all() else col.median()
+                cut = 0.75 if col.dropna().between(0, 1).all() else col.median()
                 self.df[self.outcome_col] = col >= cut
             return
         # Text labels (object or pandas 3 "str" dtype): astype(bool) would make every non-empty string True.
@@ -100,9 +100,10 @@ class FairnessEngine:
         """
         if 'gpa' not in self.df.columns:
             return {'gap': float('nan'), 'available': False}
-        qualified = self.df['gpa'] >= 2.0
+        gpa = pd.to_numeric(self.df['gpa'], errors='coerce')  # missing GPA is neither stratum
+        qualified = gpa >= 2.0
         gaps = []
-        for mask in (qualified, ~qualified):
+        for mask in (qualified, gpa < 2.0):
             sub = self.df[mask]
             counts = sub.groupby(self.demo_col)[self.outcome_col].count()
             rates = sub.groupby(self.demo_col)[self.outcome_col].mean()[counts >= 30]
@@ -141,7 +142,7 @@ class FairnessEngine:
         groups = df[protected_col].unique()
 
         for col in df.columns:
-            if col == protected_col or col == 'student_id':
+            if col == protected_col or col == 'student_id' or col.startswith('_'):  # skip helper columns
                 continue
 
             try:

@@ -24,7 +24,7 @@ Analyze these fairness audit results and write a clear, actionable Fairness Repo
 - Demographic Parity Gap: {results['demographic_parity']['disparity']:.4f}
   - Highest rate group: {results['demographic_parity']['max_group']}
   - Lowest rate group: {results['demographic_parity']['min_group']}
-- Equalized Odds Gap: {results['equalized_odds']['gap']:.4f}
+- Equalized Odds Gap: {'n/a (needs a gpa column)' if results['equalized_odds']['gap'] != results['equalized_odds']['gap'] else format(results['equalized_odds']['gap'], '.4f')}
 - Disparate Impact Ratio: {results['disparate_impact']['ratio']:.4f}
   - Passes four-fifths rule: {results['disparate_impact'].get('passes_four_fifths', 'N/A')}
 

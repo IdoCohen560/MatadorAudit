@@ -523,7 +523,7 @@ def report_page():
                     report = ReportGenerator(api_key).generate(engine)
                 except Exception as e:  # bad key, retired model, network: show why, keep the built-in report
                     report = None
-                    st.error(f"Claude could not generate the report ({type(e).__name__}). Check the key; the built-in report is below.")
+                    st.error(f"Claude could not generate the report ({type(e).__name__}: {str(e)[:200]}). The built-in report is below.")
                     render_report_inline(engine)
             if report:
                 st.session_state.report = report
@@ -1120,7 +1120,7 @@ Format your responses with markdown for readability. Use bullet points for lists
     if provider == "OpenRouter (Free)":
         _qa_openrouter(system_prompt, audit_context)
     elif provider == "Claude (Anthropic)":
-        _qa_claude(system_prompt)
+        _qa_claude(system_prompt, audit_context)
     elif provider == "ChatGPT (OpenAI)":
         _qa_external(provider, system_prompt, "https://chat.openai.com", "OpenAI API key", "openai")
     elif provider == "Gemini (Google)":
@@ -1294,7 +1294,7 @@ def _openrouter_call(api_key, model, system_prompt, chat_messages):
             "Please wait a minute and try again, or enter your own OpenRouter API key above.")
 
 
-def _qa_claude(system_prompt):
+def _qa_claude(system_prompt, audit_context=""):
     """Claude-powered Q&A with direct API integration."""
     api_key = st.text_input("Anthropic API Key", type="password",
                             help="Your key is never stored. It is used only for this session.")
@@ -1333,8 +1333,8 @@ def _qa_claude(system_prompt):
                     )
                     reply = response.content[0].text
                 except Exception as e:  # bad key or outage: fall back to the built-in answers
-                    reply = (f"*Claude is unavailable ({type(e).__name__}); check your key.*\n\n"
-                             + _offline_answer(messages[-1]['content'], ""))
+                    reply = (f"*Claude is unavailable ({type(e).__name__}: {str(e)[:200]}).*\n\n"
+                             + _offline_answer(messages[-1]['content'], audit_context))
             st.markdown(reply)
         st.session_state.qa_messages.append({'role': 'assistant', 'content': reply})
 
