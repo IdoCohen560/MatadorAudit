@@ -200,6 +200,8 @@ def upload_page():
                     st.error("System works unevenly")
                 elif risk == "MEDIUM":
                     st.warning("Some unevenness")
+                elif risk == "N/A":
+                    st.info("Needs a gpa column")
                 else:
                     st.success("System works evenly")
 
